@@ -285,3 +285,10 @@ Workspace/**
 
 # Local docker-compose environment (holds MSSQL_SA_PASSWORD)
 /.env
+
+# Documentation
+#
+# Private by default: only Documentation/Public/ is tracked. Operational runbooks,
+# infrastructure details and security plans stay local — this is a public repository.
+Documentation/*
+!Documentation/Public/

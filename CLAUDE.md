@@ -55,7 +55,7 @@ The backend follows **Clean Architecture** with clear separation of concerns:
 
 - **TTV.Domain**: Core domain entities, value objects, and business rules
 - **TTV.Application**: Business logic, use cases, managers, and application services
-- **TTV.Infrastructure**: External concerns (database, email, payments, file storage, AI tutor integration)
+- **TTV.Infrastructure**: External concerns (database, email, payments, file storage)
 - **TTV.Web.Api**: REST API controllers with mapping extensions
 - **TTV.Web.Auth**: Duende IdentityServer 7 authentication service with OIDC/OAuth2
 - **TTV.Web.Shared**: Shared DTOs between API and clients
@@ -95,7 +95,6 @@ Key patterns:
 - **SvelteKit** with Vite 7 for frontend
 - **Multiple payment processors**: Payfast, PayPal, manual bank transfer
 - **Email notifications** via SMTP
-- **AI tutor integration** via Ollama
 
 ## Domain Model
 
@@ -125,8 +124,6 @@ All backend projects require `secrets.json` configuration via .NET Secret Manage
   The full shape is `TTV.Application/SystemSettings.cs`; a worked example is in README.md
 - **SystemSettings:DiscountVoucherPepper**: Encryption key for voucher generation — nested under
   `SystemSettings`, not a top-level key
-- **SystemSettings:OllamaAiTutorSettings:Uri**: must be a valid absolute URI even when
-  `IsEnabled` is `false`, or resolving `IAiTutor` throws `UriFormatException`
 
 #### TTV.Web.Auth Secrets
 - **ConnectionStrings**: Both IdentityServer and DataContext connections
@@ -245,9 +242,13 @@ For Payfast sandbox testing:
 - Secure file streaming with ownership verification
 - Payment webhook validation with signature checking
 - Never commit secrets, environment files, or `TTV.Web/Svelte/cert/*.pem` to the repository
+- **This is a public repository, and documentation is private by default.** Only
+  `Documentation/Public/` is tracked; everything else under `Documentation/` is gitignored. Put
+  runbooks, host/infrastructure details and security plans in `Documentation/Private/`. See
+  `Documentation/Public/README.md`
 
 ### Component Organization (SvelteKit)
-- Feature-based folders: `Admin/`, `LearningPath/` (singular), `Checkout/`, `AiTutor/`,
+- Feature-based folders: `Admin/`, `LearningPath/` (singular), `Checkout/`,
   `ShoppingCart/`, `NavMenu/`, and so on
 - Common reusable components in `components/common/`
 - Use `$components` alias instead of relative imports

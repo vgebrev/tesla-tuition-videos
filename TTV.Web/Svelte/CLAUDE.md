@@ -61,7 +61,7 @@ npm run test             # Run vitest (watch mode; `npx vitest run` for one-shot
 #### Component Organization
 
 - **Feature-based folders**: Components grouped by functionality (`Admin/`, `LearningPath/`
-  (singular), `Checkout/`, `AiTutor/`, `ShoppingCart/`, `NavMenu/`, etc.)
+  (singular), `Checkout/`, `ShoppingCart/`, `NavMenu/`, etc.)
 - **Common components**: Reusable UI elements in `components/common/`
 - **Layout components**: Navigation and structure in `NavMenu/`, `AppFooter.svelte`
 

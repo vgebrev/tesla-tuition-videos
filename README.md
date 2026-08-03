@@ -138,10 +138,6 @@ curl -sSL https://packages.microsoft.com/keys/microsoft.asc | sudo tee /etc/apt/
 curl -sSL https://packages.microsoft.com/config/ubuntu/24.04/prod.list | sudo tee /etc/apt/sources.list.d/mssql-release.list
 sudo apt update && sudo ACCEPT_EULA=Y apt install -y mssql-tools18 unixodbc-dev
 # then add /opt/mssql-tools18/bin to PATH
-
-# Ollama, for the AI tutor endpoint
-curl -fsSL https://ollama.com/install.sh | sh
-ollama pull llama3.1 && ollama pull nomic-embed-text
 ```
 
 ---
@@ -248,7 +244,6 @@ public record SystemSettings
     public EmailSettings EmailSettings { get; init; } = new(); // Email configuration settings
     public NotificationSettings NotificationSettings { get; init; } = new(); // Notification configuration settings
     public PayfastSettings PayfastSettings { get; init; } = new(); // Payfast payment configuration settings
-    public OllamaAiTutorSettings OllamaAiTutorSettings { get; init; } = new(); // Ollama AI tutor configuration settings
 }
 
 public record EmailSettings
@@ -279,20 +274,7 @@ public record NotificationSettings
 {
     public NotificationType[] DisabledNotificationTypes { get; init; } = []; // Notification types that are disabled
 }
-
-public record OllamaAiTutorSettings
-{
-    public bool IsEnabled { get; init; } // Whether the AI tutor endpoint is active
-    public string Uri { get; init; } = string.Empty; // Ollama server URI, e.g. http://localhost:11434
-    public string Model { get; init; } = string.Empty; // Chat model name
-    public string EmbeddingsModel { get; init; } = string.Empty; // Embeddings model name
-    public float QuestionRelevanceThreshold { get; init; } // Minimum cosine similarity for a question to be answered
-}
 ```
-
-> `Uri` must be a valid absolute URI **even when `IsEnabled` is `false`**. `OllamaAiTutor`
-> constructs its `OllamaApiClient` in a field initialiser, before the enabled check, so an empty
-> string throws `UriFormatException` when `IAiTutor` is resolved.
 
 ---
 
@@ -343,13 +325,6 @@ The following sections outline the secrets configuration for each relevant proje
       "CancelUrl": "https://localhost:5173/payment-cancel",
       "NotifyUrl": "https://localhost:5002/payments/confirm-payfast",
       "AllowedHosts": [ "sandbox.payfast.co.za", "www.payfast.co.za" ]
-    },
-    "OllamaAiTutorSettings": {
-      "IsEnabled": true,
-      "Uri": "http://localhost:11434",
-      "Model": "llama3.1",
-      "EmbeddingsModel": "nomic-embed-text",
-      "QuestionRelevanceThreshold": 0.5
     }
   }
 }

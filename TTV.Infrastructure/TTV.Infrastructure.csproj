@@ -47,7 +47,6 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.0" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.0" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.0" />
-    <PackageReference Include="OllamaSharp" Version="5.4.10" />
     <PackageReference Include="Stubble.Core" Version="1.10.8" />
   </ItemGroup>
 
@@ -56,7 +55,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="AiTutor\" />
     <Folder Include="Properties\" />
   </ItemGroup>
 

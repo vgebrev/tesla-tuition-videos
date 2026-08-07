@@ -51,7 +51,7 @@ npm run check:watch             # Run type checking in watch mode
 npm run test                    # Run vitest (watch mode; use `npx vitest run` for one-shot)
 ```
 
-`npm run check` is **not** clean — it currently reports ~29 pre-existing errors, mostly SvelteKit
+`npm run check` is **not** clean — it currently reports 23 pre-existing errors, mostly SvelteKit
 typed-route mismatches. Treat that as the baseline rather than a regression you introduced.
 
 ## Architecture Overview
@@ -98,7 +98,7 @@ Key patterns:
 - **.NET 10** with Entity Framework Core 10
 - **Duende IdentityServer 8** for OAuth2/OIDC authentication
 - **SQL Server** database (runs in Docker locally — see `docker-compose.yml`)
-- **SvelteKit** with Vite 7 for frontend
+- **SvelteKit** with Vite 8 for frontend
 - **Multiple payment processors**: Payfast, PayPal, manual bank transfer
 - **Email notifications** via SMTP
 

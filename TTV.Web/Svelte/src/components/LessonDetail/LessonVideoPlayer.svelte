@@ -15,7 +15,6 @@
   $: videoUri = `${config.api.baseUrl}/videos/lesson/${lessonId}?t=${new Date().getTime()}${$authStore.isAuthenticated ? `&access_token=${$authStore.user.access_token}` : ''}`;
 </script>
 
-<!-- svelte-ignore a11y-media-has-caption -->
 <video
   id="lesson-video"
   oncontextmenu={() => {

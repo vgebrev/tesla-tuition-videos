@@ -63,8 +63,7 @@
             <strong>Order Confirmation:</strong> Confirmation emails are sent after a successful purchase.
           </li>
           <li>
-            <strong>Refund Policy:</strong> Refunds are provided at the discretion of Tesla Tuition Videos under certain
-            conditions.
+            <strong>Refund Policy:</strong> Refunds are provided at the discretion of Tesla Tuition Videos under certain conditions.
           </li>
           <li>
             <strong>Cancellation Policy:</strong> Orders can be cancelled up to the point where a payment is received.

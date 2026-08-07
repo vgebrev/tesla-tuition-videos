@@ -27,7 +27,7 @@ npm run check:watch      # Run type checking in watch mode
 npm run test             # Run vitest (watch mode; `npx vitest run` for one-shot)
 ```
 
-`npm run check` reports ~29 pre-existing errors — that's the baseline, not a regression.
+`npm run check` reports 23 pre-existing errors — that's the baseline, not a regression.
 
 ## Architecture Overview
 
@@ -94,9 +94,11 @@ The app uses public environment variables prefixed with `PUBLIC_`:
 
 - **svelte.config.js**: Adapter configuration, aliases (`$components` → `src/components`)
 - **vite.config.js**: HTTPS dev server with local certificates, plus the vitest config
-- **eslint.config.js**: ESLint 9 flat config with Svelte and Prettier integration
+- **eslint.config.js**: ESLint 10 flat config with Svelte and Prettier integration. Note `@eslint/js`
+  must stay an explicit devDependency — ESLint 10 no longer exposes it transitively
 - **jsconfig.json**: `checkJs`/`strict`; extends `.svelte-kit/tsconfig.json`, which only exists
-  after `svelte-kit sync`
+  after `svelte-kit sync` — the `prepare` script runs that automatically on `npm install`. Also sets
+  `allowUmdGlobalAccess` so components can reach the vendored Bootstrap global (see below)
 - **.npmrc**: `engine-strict=true`, so transitive engine constraints are hard install errors.
   Node 22.12+ or 24.x is required
 
@@ -104,9 +106,16 @@ The app uses public environment variables prefixed with `PUBLIC_`:
 
 `static/lib/` holds libraries loaded by `<link>`/`<script>` tags in `src/app.html` rather than
 bundled: Bootswatch 5.2.3 "vapor" (under a `bootstrap/` folder name), Bootstrap Icons 1.10.5,
-jQuery slim, and a copy of `oidc-client` for the silent-renew iframe. `bootstrap` is declared as a
-global in both `jsconfig.json` and `eslint.config.js`. None of these are npm dependencies, so they
-can't be upgraded with npm.
+jQuery slim, and a copy of `oidc-client` for the silent-renew iframe. None of these are npm
+dependencies, so they can't be upgraded with npm.
+
+`bootstrap` is reached as a global, and the two tools need telling separately:
+
+- **ESLint** — listed under `languageOptions.globals` in `eslint.config.js`.
+- **TypeScript** — comes from the `@types/bootstrap` devDependency, which declares a _UMD_ global.
+  TypeScript hides UMD globals from module files (every `.svelte` component counts), so
+  `jsconfig.json` sets `"allowUmdGlobalAccess": true`. A `"globals"` key in `jsconfig.json` does
+  **not** work — it is not a TypeScript option and is silently ignored.
 
 ## Domain Model
 

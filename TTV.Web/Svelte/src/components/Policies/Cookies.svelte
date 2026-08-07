@@ -138,8 +138,8 @@
                 This allows us to remember your preferences and settings when you return to our site.
               </li>
               <li>
-                <strong>Examples:</strong> Remembering user preferences, storing small pieces of application state, such
-                as cart contents.
+                <strong>Examples:</strong> Remembering user preferences, storing small pieces of application state, such as
+                cart contents.
               </li>
             </ul>
           </li>
@@ -150,8 +150,7 @@
         <p>You have the option to manage cookies and storage settings through your browser:</p>
         <ul>
           <li>
-            <strong>Browser Settings:</strong> You can configure your browser to block or delete cookies and clear local
-            storage.
+            <strong>Browser Settings:</strong> You can configure your browser to block or delete cookies and clear local storage.
           </li>
           <li>
             <strong>Consequences:</strong> Please note that disabling essential cookies and storage may impact your ability

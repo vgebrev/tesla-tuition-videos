@@ -9,9 +9,10 @@
     "skipLibCheck": true,
     "sourceMap": true,
     "strict": true,
-    "moduleResolution": "bundler"
-  },
-  "globals": {
-    "bootstrap": true
+    "moduleResolution": "bundler",
+    // Bootstrap is vendored in static/lib and loaded by a <script> tag in app.html, so it is only
+    // ever reached as a global. @types/bootstrap declares it as a UMD global, which TypeScript
+    // hides from module files (every .svelte component) unless this is set.
+    "allowUmdGlobalAccess": true
   }
 }

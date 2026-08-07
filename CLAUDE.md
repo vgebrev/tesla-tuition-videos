@@ -63,7 +63,7 @@ The backend follows **Clean Architecture** with clear separation of concerns:
 - **TTV.Application**: Business logic, use cases, managers, and application services
 - **TTV.Infrastructure**: External concerns (database, email, payments, file storage)
 - **TTV.Web.Api**: REST API controllers with mapping extensions
-- **TTV.Web.Auth**: Duende IdentityServer 7 authentication service with OIDC/OAuth2
+- **TTV.Web.Auth**: Duende IdentityServer 8 authentication service with OIDC/OAuth2
 - **TTV.Web.Shared**: Shared DTOs between API and clients
 - **TTV.DatabaseDeploy**: EF Core migrations and database deployment
 - **TTV.Tests**: xUnit tests with FakeItEasy mocking and Shouldly assertions
@@ -96,7 +96,7 @@ Key patterns:
 
 ### Key Technologies
 - **.NET 10** with Entity Framework Core 10
-- **Duende IdentityServer 7** for OAuth2/OIDC authentication
+- **Duende IdentityServer 8** for OAuth2/OIDC authentication
 - **SQL Server** database (runs in Docker locally — see `docker-compose.yml`)
 - **SvelteKit** with Vite 7 for frontend
 - **Multiple payment processors**: Payfast, PayPal, manual bank transfer
@@ -135,6 +135,29 @@ All backend projects require `secrets.json` configuration via .NET Secret Manage
 - **ConnectionStrings**: Both IdentityServer and DataContext connections
 - **Authentication**: Google/Facebook OAuth provider credentials
 - **SystemSettings**: Email configuration for user notifications
+- **Duende:IdentityServer:LicenseKey**: Duende licence key. Optional — IdentityServer runs
+  unlicensed for development and testing, but logs the absence at **Error** level on every startup,
+  and production use requires a licence. As of v8 the key is read straight from `IConfiguration`
+  (`Duende:IdentityServer:LicenseKey`, falling back to `Duende:LicenseKey`), so it can live in
+  `secrets.json` or an environment variable with no code change
+
+### Database migrations in TTV.Web.Auth
+Migrations run **only** when the Auth host is started with `/seed` — never on normal startup. The
+seeding either side of the `Database.Migrate()` calls is create-if-absent throughout
+(`SeedData.cs`), so it will not overwrite existing clients, roles or users. For an existing
+deployment prefer an idempotent SQL script, which applies the schema without running seeding logic
+at all:
+
+```bash
+dotnet ef migrations script --idempotent -c ConfigurationDbContext \
+  --project TTV.Web/Auth --startup-project TTV.Web/Auth -o auth_cfg.sql
+dotnet ef migrations script --idempotent -c PersistedGrantDbContext \
+  --project TTV.Web/Auth --startup-project TTV.Web/Auth -o auth_ops.sql
+```
+
+Note the seed users in `appsettings.Development.json` (`admin@example.com`, `demo@example.com`,
+password `SecurePassword123!`) are Development-only config — `/seed` under a Production environment
+finds no configured users and creates none.
 
 ### SvelteKit Frontend (.env)
 - **PUBLIC_OIDC_AUTHORITY**: Identity server URL (https://localhost:5001)

@@ -49,7 +49,7 @@ public class Index(
     public async Task<IActionResult> OnPost()
     {
         // check if we are in the context of an authorization request
-        var context = await interaction.GetAuthorizationContextAsync(Input.ReturnUrl);
+        var context = await interaction.GetAuthorizationContextAsync(Input.ReturnUrl, HttpContext.RequestAborted);
 
         // the user clicked the "cancel" button
         if (Input.Button != "login")
@@ -59,7 +59,7 @@ public class Index(
                 // if the user cancels, send a result back into IdentityServer as if they 
                 // denied the consent (even if this client does not require consent).
                 // this will send back an access denied OIDC error response to the client.
-                await interaction.DenyAuthorizationAsync(context, AuthorizationError.AccessDenied);
+                await interaction.DenyAuthorizationAsync(context, InteractionError.AccessDenied, HttpContext.RequestAborted);
 
                 // we can trust model.ReturnUrl since GetAuthorizationContextAsync returned non-null
                 if (context.IsNativeClient())
@@ -84,7 +84,7 @@ public class Index(
             if (result.Succeeded)
             {
                 var user = await userManager.FindByNameAsync(Input.Username);
-                await events.RaiseAsync(new UserLoginSuccessEvent(user.UserName, user.Id.ToString(), user.UserName, clientId: context?.Client.ClientId));
+                await events.RaiseAsync(new UserLoginSuccessEvent(user.UserName, user.Id.ToString(), user.UserName, clientId: context?.Client.ClientId), HttpContext.RequestAborted);
 
                 if (context != null)
                 {
@@ -115,7 +115,7 @@ public class Index(
                 }
             }
 
-            await events.RaiseAsync(new UserLoginFailureEvent(Input.Username, "invalid credentials", clientId: context?.Client.ClientId));
+            await events.RaiseAsync(new UserLoginFailureEvent(Input.Username, "invalid credentials", clientId: context?.Client.ClientId), HttpContext.RequestAborted);
             ModelState.AddModelError(string.Empty, LoginOptions.InvalidCredentialsErrorMessage);
         }
 
@@ -131,7 +131,7 @@ public class Index(
             ReturnUrl = returnUrl
         };
 
-        var context = await interaction.GetAuthorizationContextAsync(returnUrl);
+        var context = await interaction.GetAuthorizationContextAsync(returnUrl, HttpContext.RequestAborted);
         if (context?.IdP != null && await schemeProvider.GetSchemeAsync(context.IdP) != null)
         {
             var local = context.IdP == Duende.IdentityServer.IdentityServerConstants.LocalIdentityProvider;
@@ -162,7 +162,7 @@ public class Index(
                 AuthenticationScheme = x.Name
             }).ToList();
 
-        var dyanmicSchemes = (await identityProviderStore.GetAllSchemeNamesAsync())
+        var dyanmicSchemes = (await identityProviderStore.GetAllSchemeNamesAsync(HttpContext.RequestAborted))
             .Where(x => x.Enabled)
             .Select(x => new ViewModel.ExternalProvider
             {

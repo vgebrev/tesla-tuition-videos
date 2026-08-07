@@ -17,7 +17,7 @@ public class Index(IClientStore clientStore, Config config) : PageModel
     public async Task OnGetAsync()
     {
         Version = typeof(Duende.IdentityServer.Hosting.IdentityServerMiddleware).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+').First();
-        var client = await clientStore.FindClientByIdAsync(config.GetClients().First().ClientId);
+        var client = await clientStore.FindClientByIdAsync(config.GetClients().First().ClientId, HttpContext.RequestAborted);
         var redirectUri = new Uri(client.RedirectUris.Last());
         ClientUri = new Uri(redirectUri.GetLeftPart(UriPartial.Authority)).ToString();
         ClientName = client.ClientName;

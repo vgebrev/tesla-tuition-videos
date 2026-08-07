@@ -18,7 +18,7 @@ public class Index(IIdentityServerInteractionService interaction, IWebHostEnviro
         View = new ViewModel();
 
         // retrieve error details from identityserver
-        var message = await _interaction.GetErrorContextAsync(errorId);
+        var message = await _interaction.GetErrorContextAsync(errorId, HttpContext.RequestAborted);
         if (message != null)
         {
             View.Error = message;

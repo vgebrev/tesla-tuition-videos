@@ -30,7 +30,7 @@ public class New(UserManager<ApplicationUser> userManager, IClientStore clientSt
     private async Task GetClientDetails()
     {
 
-       var client = await clientStore.FindClientByIdAsync(config.GetClients().First().ClientId);
+       var client = await clientStore.FindClientByIdAsync(config.GetClients().First().ClientId, HttpContext.RequestAborted);
         var redirectUri = new Uri(client.RedirectUris.Last());
         View.ClientUri = new Uri(redirectUri.GetLeftPart(UriPartial.Authority)).ToString();
         View.ClientName = client.ClientName;

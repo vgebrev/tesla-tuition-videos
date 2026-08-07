@@ -136,7 +136,16 @@ internal static class HostingExtensions
         var allowedCorsOrigins = app.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
         app.Use(async (context, next) =>
         {
-            context.Response.Headers.Append("Content-Security-Policy", $"default-src 'self' data: gap: https://ssl.gstatic.com 'unsafe-eval'; connect-src 'self' wss:; style-src 'self' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: content: https:; media-src *; script-src 'self' 'unsafe-eval' 'sha256-orD0/VhH8hLqrLxKHD/HUEMdwqX6/0ve7c5hspX5VJ8=' 'sha256-fa5rxHhZ799izGRP38+h4ud5QXNT0SFaFlh4eqDumBI='; frame-ancestors 'self' {string.Join(" ", allowedCorsOrigins)}");
+            // IdentityServer's protocol endpoints (the check-session iframe, form-post callbacks)
+            // serve inline scripts and publish a matching sha256 CSP hash themselves, computed from
+            // the script at runtime. Duende only emits that header when one is not already present,
+            // so setting ours here would suppress it and the browser would block the script. Leave
+            // those responses alone — Duende's own policy is the stricter one anyway
+            // (default-src 'none'), and a hash hard-coded here goes stale on every Duende upgrade.
+            if (!context.Request.Path.StartsWithSegments("/connect"))
+            {
+                context.Response.Headers.Append("Content-Security-Policy", $"default-src 'self' data: gap: https://ssl.gstatic.com 'unsafe-eval'; connect-src 'self' wss:; style-src 'self' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: content: https:; media-src *; script-src 'self' 'unsafe-eval'; frame-ancestors 'self' {string.Join(" ", allowedCorsOrigins)}");
+            }
             await next();
         });
         app.UseStaticFiles();

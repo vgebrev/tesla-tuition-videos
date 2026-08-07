@@ -18,10 +18,16 @@ dotnet test                     # Run xUnit tests using FakeItEasy and Shouldly
 dotnet run --project TTV.Web/Auth -- /seed   # Identity/Duende schema, then exits
 dotnet run --project TTV.DatabaseDeploy      # App schema + lesson catalogue, via EF Core 10
 
-# EF tooling — a single root manifest pins dotnet-ef 10.0.0 for the whole repo
+# EF tooling — a single root manifest pins dotnet-ef 10.0.10 for the whole repo
 dotnet tool restore
 dotnet ef migrations add <Name> --project <proj> --startup-project <proj>
 ```
+
+`global.json` sets an SDK **floor** of 10.0.110 with `rollForward: latestFeature`. That accepts any
+equal-or-higher feature band (the Ubuntu archive tracks the `1xx` band; the
+`mcr.microsoft.com/dotnet/sdk` images ship a later one), so it prevents a too-old SDK — it does
+**not** pin a version. Reproducible container builds come from pinning the base image tag/digest,
+not from this file.
 
 ### SvelteKit Frontend
 ```bash

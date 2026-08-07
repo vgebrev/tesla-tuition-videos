@@ -96,7 +96,7 @@ ASP.NET Identity migration — so Auth must be seeded first. Both steps create t
 does not exist, so there is nothing to set up by hand.
 
 ```bash
-dotnet tool restore                 # dotnet-ef 10.0.0; run from the repo root
+dotnet tool restore                 # dotnet-ef 10.0.10; run from the repo root
 dotnet build TTV.sln
 
 # 1. Identity + Duende schema, roles, and the seed users

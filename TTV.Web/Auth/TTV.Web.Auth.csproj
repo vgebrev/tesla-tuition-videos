@@ -56,5 +56,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\TTV.Infrastructure\TTV.Infrastructure.csproj" />
+    <ProjectReference Include="..\Hosting\TTV.Web.Hosting.csproj" />
   </ItemGroup>
 </Project>

@@ -15,6 +15,7 @@ using TTV.Infrastructure.Notifications.Email;
 using TTV.Infrastructure.Notifications.Templates;
 using TTV.Web.Auth.Data;
 using TTV.Web.Auth.Models;
+using TTV.Web.Hosting;
 
 namespace TTV.Web.Auth;
 
@@ -29,12 +30,19 @@ internal static class HostingExtensions
         builder.Services.Configure<IdentityServerSettings>(builder.Configuration.GetSection("IdentityServerSettings"));
         builder.Services.AddScoped<Config>();
 
+        builder.Services.AddTtvForwardedHeaders(builder.Configuration);
+        builder.Services.AddTtvDataProtection(builder.Configuration);
+
         builder.Services.AddSingleton<ICorsPolicyService>((container) =>
         {
             var logger = container.GetRequiredService<ILogger<DefaultCorsPolicyService>>();
             return new DefaultCorsPolicyService(logger)
             {
-                AllowedOrigins = builder.Configuration.GetValue<string[]>("Cors:AllowedOrigins")
+                // GetSection(...).Get<string[]>(), not GetValue<string[]>(): GetValue reads
+                // section.Value, which is null for an array section, so this silently bound to
+                // null and IdentityServer's own CORS check allowed nothing. It went unnoticed
+                // because the blanket AllowAnyOrigin in ConfigurePipeline masks it.
+                AllowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? []
             };
         });
         builder.Services.AddRazorPages();
@@ -126,6 +134,10 @@ internal static class HostingExtensions
 
     public static WebApplication ConfigurePipeline(this WebApplication app)
     {
+        // First, before anything reads the scheme. IdentityServer derives its issuer and the URLs
+        // in the discovery document from Request.Scheme, so behind a TLS-terminating proxy it
+        // advertises http:// endpoints and clients reject the flow.
+        app.UseForwardedHeaders();
         app.UseSerilogRequestLogging();
         app.UseCors(app => app.AllowAnyHeader().AllowAnyMethod().AllowAnyOrigin());
 

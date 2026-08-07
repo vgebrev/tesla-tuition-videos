@@ -2,14 +2,22 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
 using TTV.Web.Api;
+using TTV.Web.Hosting;
 
+// Console only. This runs before configuration is read, so a file sink here writes to Logs/ under
+// the content root unconditionally — which throws on a read-only container filesystem, at the one
+// moment when the logger that would explain why does not exist yet. The configured sinks in
+// appsettings.json replace this as soon as UseSerilog runs.
 Log.Logger = new LoggerConfiguration()
     .WriteTo.Console()
-    .WriteTo.File("Logs/log.txt", rollingInterval: RollingInterval.Day, shared: true)
     .Enrich.FromLogContext()
-    .CreateLogger();
+    .CreateBootstrapLogger();
 
-Log.Information("Starting TTV.Web.Api");
+// The time zone is worth stating explicitly: the domain records timestamps with DateTime.Now, so
+// every PlacedOn, IssuedAt and CreatedOn is in whatever local zone the process happens to have.
+// A container without TZ set is UTC, which is silently two hours off for this business.
+Log.Information("Starting TTV.Web.Api (time zone {TimeZone}, UTC offset {UtcOffset})",
+    TimeZoneInfo.Local.Id, TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow));
 try
 {
     var builder = WebApplication.CreateBuilder(args);
@@ -17,6 +25,9 @@ try
     builder.Host.UseSerilog((context, services, configuration) => configuration
         .ReadFrom.Configuration(context.Configuration)
         .Enrich.FromLogContext());
+
+    builder.Services.AddTtvForwardedHeaders(builder.Configuration);
+    builder.Services.AddTtvDataProtection(builder.Configuration);
 
     builder.Services.AddCors(options =>
     {
@@ -47,6 +58,11 @@ try
     builder.Services.AddTtvServices(builder.Configuration);
 
     var app = builder.Build();
+
+    // First, before anything reads the scheme or the client address. UseHttpsRedirection would
+    // otherwise see the proxy's http hop and bounce a request that already arrived over TLS, and
+    // UseSerilogRequestLogging would record the proxy as the client on every line.
+    app.UseForwardedHeaders();
     app.UseSerilogRequestLogging();
 
     if (app.Environment.IsDevelopment())

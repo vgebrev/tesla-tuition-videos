@@ -57,6 +57,7 @@
     <ProjectReference Include="..\..\TTV.Application\TTV.Application.csproj" />
     <ProjectReference Include="..\..\TTV.Domain\TTV.Domain.csproj" />
     <ProjectReference Include="..\..\TTV.Infrastructure\TTV.Infrastructure.csproj" />
+    <ProjectReference Include="..\Hosting\TTV.Web.Hosting.csproj" />
     <ProjectReference Include="..\Shared\TTV.Web.Shared.csproj" />
   </ItemGroup>
 

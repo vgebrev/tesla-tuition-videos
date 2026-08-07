@@ -31,6 +31,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution 
 		README.md = README.md
 	EndProjectSection
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "TTV.Web.Hosting", "TTV.Web\Hosting\TTV.Web.Hosting.csproj", "{DD0543DF-58C9-4492-B6F2-11CE883618B5}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -69,6 +71,10 @@ Global
 		{93D1ADE1-9D1C-4176-8F31-DFFACDD3751F}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{93D1ADE1-9D1C-4176-8F31-DFFACDD3751F}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{93D1ADE1-9D1C-4176-8F31-DFFACDD3751F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DD0543DF-58C9-4492-B6F2-11CE883618B5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DD0543DF-58C9-4492-B6F2-11CE883618B5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DD0543DF-58C9-4492-B6F2-11CE883618B5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DD0543DF-58C9-4492-B6F2-11CE883618B5}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -77,6 +83,7 @@ Global
 		{D6A94EEA-B205-4300-84E6-2E03DB64CF2D} = {D9A014A1-ED1E-40D4-8CA3-10E87CD6B7B5}
 		{31416EFF-2A18-4D5E-B3F6-C66CB90DAEDC} = {D9A014A1-ED1E-40D4-8CA3-10E87CD6B7B5}
 		{B67EC40F-21FE-4B47-9C1B-DA739FD8A667} = {D9A014A1-ED1E-40D4-8CA3-10E87CD6B7B5}
+		{DD0543DF-58C9-4492-B6F2-11CE883618B5} = {D9A014A1-ED1E-40D4-8CA3-10E87CD6B7B5}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {10B09B61-E7EA-4E42-BB82-56ABC77A928A}

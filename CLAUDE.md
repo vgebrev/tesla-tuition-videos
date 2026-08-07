@@ -65,6 +65,8 @@ The backend follows **Clean Architecture** with clear separation of concerns:
 - **TTV.Web.Api**: REST API controllers with mapping extensions
 - **TTV.Web.Auth**: Duende IdentityServer 8 authentication service with OIDC/OAuth2
 - **TTV.Web.Shared**: Shared DTOs between API and clients
+- **TTV.Web.Hosting**: Host configuration the API and Auth must agree on (Data Protection,
+  forwarded headers) — see "Shared host configuration" below
 - **TTV.DatabaseDeploy**: EF Core migrations and database deployment
 - **TTV.Tests**: xUnit tests with FakeItEasy mocking and Shouldly assertions
 
@@ -140,6 +142,28 @@ All backend projects require `secrets.json` configuration via .NET Secret Manage
   and production use requires a licence. As of v8 the key is read straight from `IConfiguration`
   (`Duende:IdentityServer:LicenseKey`, falling back to `Duende:LicenseKey`), so it can live in
   `secrets.json` or an environment variable with no code change
+
+#### Shared host configuration (both Api and Auth)
+`TTV.Web/Hosting` holds the host wiring the two services must agree on. It is a plain class library
+with a `FrameworkReference` to `Microsoft.AspNetCore.App`, so it gets the ASP.NET surface without
+adding a NuGet package. Both sections below are **optional and unset by default**, which is what
+local development wants — they exist for the container deployment.
+
+- **`DataProtection:KeyRingPath`** — directory for the Data Protection key ring. Unset leaves the
+  framework default (`~/.aspnet/DataProtection-Keys` on Linux). A container **must** set this to a
+  persistent volume or the ring is regenerated on every recreate, which logs every user out.
+- **`DataProtection:CertificatePath`** / **`:CertificatePassword`** — PKCS#12 used to encrypt the
+  ring at rest. Setting `KeyRingPath` on a non-Windows host **without** a certificate throws at
+  startup, because there is no DPAPI to fall back on and the alternative is silently writing
+  Duende's signing key to disk in plaintext. `DataProtection:AllowUnencryptedKeys: true` is the
+  deliberate opt-out.
+- The application name is hard-coded to `"TTV"` in `DataProtectionExtensions.cs`, deliberately.
+  Left unset it defaults to the **content root path**, so it changes between IIS and a container —
+  and Duende protects its signing key and every persisted grant with this key ring.
+- **`ForwardedHeaders:KnownProxies`** (IP addresses) / **`:KnownNetworks`** (CIDR) — added to the
+  loopback defaults, never replacing them. Required behind IIS/ARR: without a matching entry the
+  `X-Forwarded-*` headers are ignored, and IdentityServer then advertises `http://` URLs in its
+  discovery document.
 
 ### Database migrations in TTV.Web.Auth
 Migrations run **only** when the Auth host is started with `/seed` — never on normal startup. The

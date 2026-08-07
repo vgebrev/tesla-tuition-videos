@@ -5,7 +5,10 @@ Log.Logger = new LoggerConfiguration()
     .WriteTo.Console()
     .CreateBootstrapLogger();
 
-Log.Information("Starting up");
+// The time zone is worth stating explicitly: the domain records timestamps with DateTime.Now, so a
+// container without TZ set runs on UTC and is silently two hours off for this business.
+Log.Information("Starting up (time zone {TimeZone}, UTC offset {UtcOffset})",
+    TimeZoneInfo.Local.Id, TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow));
 
 try
 {

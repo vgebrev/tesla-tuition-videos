@@ -63,12 +63,25 @@ try
     // otherwise see the proxy's http hop and bounce a request that already arrived over TLS, and
     // UseSerilogRequestLogging would record the proxy as the client on every line.
     app.UseForwardedHeaders();
-    app.UseSerilogRequestLogging();
+    app.UseSerilogRequestLogging(options =>
+    {
+        // Must stay false. /videos and /documents carry the bearer token in the query string
+        // (a <video> element cannot set a header), so turning this on writes access tokens into
+        // every log file and every retained archive. It is the default — pinned here so that
+        // enabling it for troubleshooting is a deliberate act rather than an easy one.
+        options.IncludeQueryInRequestPath = false;
+    });
+
+    app.UseTtvSecurityHeaders();
 
     if (app.Environment.IsDevelopment())
     {
         app.UseSwagger();
         app.UseSwaggerUI();
+    }
+    else
+    {
+        app.UseHsts();
     }
 
     app.UseHttpsRedirection();

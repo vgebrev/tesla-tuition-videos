@@ -41,7 +41,7 @@ public class VideoStreamLoader(ILogger<VideoStreamLoader> logger, IVideoPathCach
             {
                 return null;
             }
-            var videoPath = Path.Combine(settings.VideosPath, video.RelativePath, video.Filename);
+            var videoPath = ContentPath.CombineUnderRoot(settings.VideosPath, video.RelativePath, video.Filename);
             videoPathCache.TryAdd(lessonId, userEmail, videoPath);
             return videoPath;
         }
@@ -54,7 +54,7 @@ public class VideoStreamLoader(ILogger<VideoStreamLoader> logger, IVideoPathCach
         {
             return Stream.Null;
         }
-        var path = Path.Combine(settings.VideosPath, video.RelativePath, "Thumbnails", video.Thumbnail);
+        var path = ContentPath.CombineUnderRoot(settings.VideosPath, video.RelativePath, "Thumbnails", video.Thumbnail);
         return File.OpenRead(path);
     }
 }

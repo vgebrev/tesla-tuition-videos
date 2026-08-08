@@ -9,9 +9,11 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
+using Microsoft.AspNetCore.RateLimiting;
 namespace TTV.Web.Auth.Pages.Account.Login;
 
 [SecurityHeaders]
+[EnableRateLimiting(RateLimitPolicies.Credentials)]
 [AllowAnonymous]
 public class Index(
     IIdentityServerInteractionService interaction,

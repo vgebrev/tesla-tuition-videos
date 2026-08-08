@@ -5,9 +5,11 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using TTV.Web.Auth.Models;
 
+using Microsoft.AspNetCore.RateLimiting;
 namespace TTV.Web.Auth.Pages.Account.Register
 {
     [SecurityHeaders]
+    [EnableRateLimiting(RateLimitPolicies.Credentials)]
     [AllowAnonymous]
     public class Index(UserManager<ApplicationUser> userManager) : PageModel
     {

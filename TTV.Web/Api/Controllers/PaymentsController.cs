@@ -18,7 +18,8 @@ public class PaymentsController(ILogger<PaymentsController> logger, IPaymentMana
     [Authorize]
     public async Task<ActionResult<ResultDto<PaymentDto?>>> InitiateOrderPayment([FromBody] PaymentInitiateDto initiatePaymentDto, CancellationToken cancellationToken = default)
     {
-        logger.LogInformation("{MethodName}({@PaymentInitiateDto})", nameof(InitiateOrderPayment), initiatePaymentDto);
+        logger.LogInformation("{MethodName} order {OrderId} via {PaymentMethod}",
+            nameof(InitiateOrderPayment), initiatePaymentDto.OrderId, initiatePaymentDto.PaymentMethod);
         var result = await paymentManager.InitiateOrderPaymentAsync(initiatePaymentDto.OrderId, (PaymentType)(int)initiatePaymentDto.PaymentMethod, cancellationToken);
         var response = new ResultDto<PaymentDto?>(result.Value.ToPaymentDto(), result.IsSuccess, result.Message);
         if (!response.IsSuccess)
@@ -32,7 +33,17 @@ public class PaymentsController(ILogger<PaymentsController> logger, IPaymentMana
     [AllowAnonymous]
     public async Task<ActionResult> ConfirmPaymentPayfast([FromForm] Dictionary<string, string> confirmationData, CancellationToken cancellationToken = default)
     {
-        logger.LogInformation("{MethodName}({@Data})", nameof(ConfirmPaymentPayfast), confirmationData);
+        // Named fields, not {@Data}. The full ITN payload carries the buyer's email address and
+        // name alongside the signature, and this line runs on every notification — so destructuring
+        // it wrote customer PII into the log on each payment. The identifiers below are what any
+        // reconciliation actually needs; the complete payload is already persisted against the
+        // payment record in PayfastPaymentConfirmation.Payload if it is ever wanted.
+        logger.LogInformation("{MethodName} payment {PaymentId} pf_payment_id {PayfastPaymentId} status {PaymentStatus} gross {AmountGross}",
+            nameof(ConfirmPaymentPayfast),
+            confirmationData.GetValueOrDefault("m_payment_id"),
+            confirmationData.GetValueOrDefault("pf_payment_id"),
+            confirmationData.GetValueOrDefault("payment_status"),
+            confirmationData.GetValueOrDefault("amount_gross"));
         try
         {
             var paymentId = Guid.Parse(confirmationData["m_payment_id"]);

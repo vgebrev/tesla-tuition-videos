@@ -18,7 +18,7 @@ public class DocumentStreamLoader(ILogger<DocumentStreamLoader> logger, IDocumen
         {
             return DocumentStreamInfo.Null;
         }
-        var path = Path.Combine(settings.DocumentsPath, document.RelativePath, document.Filename);
+        var path = ContentPath.CombineUnderRoot(settings.DocumentsPath, document.RelativePath, document.Filename);
         var stream = File.OpenRead(path);
         return new DocumentStreamInfo
         {

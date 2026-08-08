@@ -43,7 +43,10 @@ public class PayfastPaymentProcessor(ILogger<PayfastPaymentProcessor> logger, Pa
 
     private async Task<string> GetPayfastIdentifierAsync(Payment payment, CancellationToken cancellationToken = default)
     {
-        logger.LogDebug("Getting Payfast identifier for payment {@Payment}", payment);
+        // Not {@Payment}: destructuring walks Order -> PlacedBy and writes the buyer's email and
+        // name into the log alongside the amount.
+        logger.LogDebug("Getting Payfast identifier for payment {PaymentId} on order {OrderId}",
+            payment.Id, payment.Order.Id);
         var order = payment.Order;
         if (string.IsNullOrEmpty(order.PlacedBy.Email))
         {
@@ -84,8 +87,12 @@ public class PayfastPaymentProcessor(ILogger<PayfastPaymentProcessor> logger, Pa
         var signature = DataToString(data);
         if (!string.IsNullOrEmpty(passphrase))
             signature += $"&passphrase={passphrase}";
-        logger.LogDebug("Signature data: {SignatureData}", signature);
-        return signature.ToMD5Hash();
+        // Never log `signature` here: at this point it is the pre-hash string, which has the
+        // merchant passphrase appended in the clear. Log the hash instead — it is what the
+        // mismatch messages compare, so it is the value that is actually useful when debugging.
+        var hash = signature.ToMD5Hash();
+        logger.LogDebug("Generated Payfast signature {Signature} over {FieldCount} fields", hash, data.Count);
+        return hash;
     }
 
     public async Task<Result> ConfirmAsync(Payment payment, Dictionary<string, string> confirmationData, CancellationToken cancellationToken = default)

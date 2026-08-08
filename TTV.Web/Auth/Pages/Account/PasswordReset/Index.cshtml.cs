@@ -6,9 +6,11 @@ using TTV.Application.BackgroundJobs;
 using TTV.Domain.DomainServices.BackgroundJobs;
 using TTV.Web.Auth.Models;
 
+using Microsoft.AspNetCore.RateLimiting;
 namespace TTV.Web.Auth.Pages.Account.PasswordReset;
 
 [SecurityHeaders]
+[EnableRateLimiting(RateLimitPolicies.Credentials)]
 [AllowAnonymous]
 public class Index(UserManager<ApplicationUser> userManager, IBackgroundJobQueue backgroundJob) : PageModel
 {

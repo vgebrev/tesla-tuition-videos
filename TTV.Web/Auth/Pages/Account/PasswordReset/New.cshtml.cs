@@ -5,9 +5,11 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using TTV.Web.Auth.Models;
 
+using Microsoft.AspNetCore.RateLimiting;
 namespace TTV.Web.Auth.Pages.Account.PasswordReset;
 
 [SecurityHeaders]
+[EnableRateLimiting(RateLimitPolicies.Credentials)]
 [AllowAnonymous]
 public class New(UserManager<ApplicationUser> userManager, IClientStore clientStore, Config config) : PageModel
 {

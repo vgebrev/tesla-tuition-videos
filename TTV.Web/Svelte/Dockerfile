@@ -24,8 +24,14 @@ COPY TTV.Web/Svelte/ ./
 # is inherent to shipping a static SPA, not a shortcut taken here. Everything below is a public
 # value (endpoint URLs, the bank details already shown at checkout, banner text). Nothing secret
 # belongs in this list, because anyone who can load the site can read it.
+#
+# These are *defaults*, not the last word: static/runtime-config.js is bind-mounted over the copy
+# in the image and overrides any of them at run time, which is how a deployed site changes its
+# announcement or its Payfast host without a rebuild. Baking them anyway means an image with no
+# mount still serves something sensible.
 ARG PUBLIC_OIDC_AUTHORITY
 ARG PUBLIC_API_BASEURL
+ARG PUBLIC_PAYFAST_ENGINE_URL
 ARG PUBLIC_ISTESTENVIRONMENT=false
 ARG PUBLIC_ANNOUNCEMENT_ACTIVE=false
 ARG PUBLIC_ANNOUNCEMENT_ID
@@ -38,6 +44,7 @@ ARG PUBLIC_BANKACCOUNT_BRANCHCODE
 
 ENV PUBLIC_OIDC_AUTHORITY=$PUBLIC_OIDC_AUTHORITY \
     PUBLIC_API_BASEURL=$PUBLIC_API_BASEURL \
+    PUBLIC_PAYFAST_ENGINE_URL=$PUBLIC_PAYFAST_ENGINE_URL \
     PUBLIC_ISTESTENVIRONMENT=$PUBLIC_ISTESTENVIRONMENT \
     PUBLIC_ANNOUNCEMENT_ACTIVE=$PUBLIC_ANNOUNCEMENT_ACTIVE \
     PUBLIC_ANNOUNCEMENT_ID=$PUBLIC_ANNOUNCEMENT_ID \

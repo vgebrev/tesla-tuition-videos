@@ -1,0 +1,73 @@
+/*
+ * Copy to runtime-config.js beside this file. Gitignored — this repository is public.
+ *
+ *   cp deploy/www-config/runtime-config.js.example deploy/www-config/runtime-config.js
+ *
+ * The *directory* this lives in is bind-mounted read-only into the www container, and nginx serves
+ * this one file as /runtime-config.js. Nothing else in the directory is web-reachable — which is
+ * why the .example can sit here safely.
+ *
+ * A directory rather than the file itself, deliberately: bind-mounting a single file binds an
+ * inode, and vim, VS Code and `sed -i` all save by writing a new file and renaming it over the old
+ * one. The container would keep serving the pre-edit content with nothing to explain why.
+ *
+ * nginx serves it `Cache-Control: no-cache`, so changing an announcement is:
+ *
+ *   1. edit this file on the host
+ *   2. refresh the browser
+ *
+ * No rebuild, no redeploy, no `docker compose restart`. If the file is missing the site falls back
+ * to the values baked into the image, so a typo in the path degrades to "not configurable" rather
+ * than to a broken site.
+ *
+ * This replaces editing _app/env.js in the deployed output — the container's root filesystem is
+ * read-only, so that is no longer possible, and `up -d` would revert it anyway.
+ *
+ * Everything here is served to every visitor. It is public by definition. NO SECRETS.
+ *
+ * An empty string means "leave this at whatever the image was built with", so keys can stay
+ * listed for documentation without taking effect.
+ */
+window.__TTV_CONFIG__ = {
+  // ---- environment ---------------------------------------------------------------------------
+  // Set these and one image can serve both UAT and production — the same bytes you tested get
+  // promoted, rather than a second build you have not exercised. Leave blank to use the values
+  // baked in at build time.
+  PUBLIC_API_BASEURL: '',
+  PUBLIC_OIDC_AUTHORITY: '',
+
+  // Shows the "test environment" banner. Compared as the string 'true'.
+  PUBLIC_ISTESTENVIRONMENT: '',
+
+  // ---- Payfast -------------------------------------------------------------------------------
+  // https://sandbox.payfast.co.za/onsite/engine.js for UAT,
+  // https://www.payfast.co.za/onsite/engine.js for production.
+  //
+  // This only switches which Payfast environment the customer's modal talks to. The merchant
+  // credentials and the server-to-server URLs are API configuration
+  // (SystemSettings__PayfastSettings__*) and must be changed to match, or the modal opens against
+  // one environment with the other's credentials and the payment fails.
+  PUBLIC_PAYFAST_ENGINE_URL: 'https://www.payfast.co.za/onsite/engine.js',
+
+  // ---- announcement banner -------------------------------------------------------------------
+  // ACTIVE is compared as the string 'true'. The banner also hides itself once ENDDATE has passed,
+  // so an announcement left ACTIVE does not run forever.
+  //
+  // ENDDATE MUST BE A REAL DATE, even while ACTIVE is 'false'. Announcement.svelte evaluates
+  // `new Date(endDate) >= new Date()`, and a blank string is an Invalid Date, which compares false
+  // — so a blank here means the banner never appears no matter what ACTIVE says, with no error
+  // anywhere. That is the one way to set all of this correctly and still see nothing.
+  //
+  // Change ID whenever the message changes: it is the cookie key for "this visitor has already
+  // seen it", so reusing an ID means returning visitors never see the new text.
+  PUBLIC_ANNOUNCEMENT_ACTIVE: 'false',
+  PUBLIC_ANNOUNCEMENT_ID: 'announcement-1',
+  PUBLIC_ANNOUNCEMENT_TITLE: 'Tesla Tuition Videos',
+  PUBLIC_ANNOUNCEMENT_MESSAGE: 'Announcement message',
+  PUBLIC_ANNOUNCEMENT_ENDDATE: '2027-12-31T23:59:59',
+
+  // ---- manual bank transfer details shown at checkout -----------------------------------------
+  PUBLIC_BANKACCOUNT_BANKNAME: '',
+  PUBLIC_BANKACCOUNT_ACCOUNTNUMBER: '',
+  PUBLIC_BANKACCOUNT_BRANCHCODE: ''
+};

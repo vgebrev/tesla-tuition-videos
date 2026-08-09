@@ -1,6 +1,6 @@
 import { writable } from 'svelte/store';
 import { api } from '$lib/api.js';
-import { defaultErrorMessage } from '$lib/config.js';
+import { config, defaultErrorMessage } from '$lib/config.js';
 
 export const paymentMethods = {
   bankTransfer: 1,
@@ -163,11 +163,45 @@ async function applyVoucher(orderId, code) {
 }
 
 /**
+ * In-flight or completed load of Payfast's onsite engine. Cached so a customer who cancels and
+ * retries does not fetch it twice, and cleared on failure so a retry can actually retry.
+ * @type {Promise<void> | null}
+ */
+let payfastEngine = null;
+
+/**
+ * Load Payfast's onsite engine, which is what defines window.payfast_do_onsite_payment.
+ *
+ * It used to be a <script> tag in app.html, which meant a third-party script on every page for
+ * every visitor and a host that could only be changed by hand-editing the built output. Loading it
+ * here instead makes config.payfast.engineUrl the switch between the live and sandbox hosts, and
+ * keeps Payfast out of the page entirely for anyone who never checks out.
+ *
+ * @returns {Promise<void>}
+ */
+function loadPayfastEngine() {
+  payfastEngine ??= new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = config.payfast.engineUrl;
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => {
+      payfastEngine = null;
+      reject(new Error(`Could not load the Payfast engine from ${config.payfast.engineUrl}`));
+    };
+    document.head.appendChild(script);
+  });
+  return payfastEngine;
+}
+
+/**
  * Open the PayFast modal
  * @param {string} paymentId - The payment external identifier, provided by the PayFast API
  * @param {number} orderId
+ * @returns {Promise<void>}
  */
-function payfastModal(paymentId, orderId) {
+async function payfastModal(paymentId, orderId) {
+  await loadPayfastEngine();
   window.payfast_do_onsite_payment({
     uuid: paymentId,
     return_url: `${window.location.origin}/order-complete/${orderId}`,
@@ -199,7 +233,9 @@ async function initiatePayment(orderId, paymentMethod) {
       initiatePaymentResult.value &&
       initiatePaymentResult.value.paymentMethod === paymentMethods.payfast
     ) {
-      payfastModal(initiatePaymentResult.value.externalIdentifier, orderId);
+      // Awaited, so a failure to load the engine lands in the catch below and surfaces as an error
+      // rather than leaving the customer on a spinner with no modal and nothing in the console.
+      await payfastModal(initiatePaymentResult.value.externalIdentifier, orderId);
     }
   } catch (e) {
     console.error(e);

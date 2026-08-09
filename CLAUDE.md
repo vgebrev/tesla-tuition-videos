@@ -186,9 +186,17 @@ finds no configured users and creates none.
 ### SvelteKit Frontend (.env)
 - **PUBLIC_OIDC_AUTHORITY**: Identity server URL (https://localhost:5001)
 - **PUBLIC_API_BASEURL**: Backend API URL (https://localhost:5002)
+- **PUBLIC_PAYFAST_ENGINE_URL**: Payfast onsite engine — sandbox or live host
 - **PUBLIC_BANKACCOUNT_***: Manual payment bank details
 - **PUBLIC_ANNOUNCEMENT_***: Site-wide announcement configuration
 - **PUBLIC_ISTESTENVIRONMENT**: Test environment banner flag
+
+These are **defaults**, not final values. `static/runtime-config.js` — a classic `<script>` in
+`app.html` that sets `window.__TTV_CONFIG__` before any module evaluates — overrides any of them at
+run time, and `src/lib/config.js` prefers it. In the container the directory holding that file is
+bind-mounted and served `no-cache`, so announcements and the Payfast host change with a file edit
+and a browser refresh rather than a rebuild. See `TTV.Web/Svelte/CLAUDE.md` for the two ways to get
+it wrong.
 
 ## Development Environment Setup
 

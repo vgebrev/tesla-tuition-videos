@@ -33,6 +33,15 @@
     <link
       href="%sveltekit.assets%/css/app.css"
       rel="stylesheet" />
+
+    <!--
+      Runtime configuration, and the ordering is the whole mechanism. This is a classic script, so
+      it runs during parsing; SvelteKit's entry is a module script, so it is deferred until after.
+      window.__TTV_CONFIG__ is therefore always set before src/lib/config.js evaluates, which is
+      what lets that file stay a synchronous import for the ~30 modules that depend on it.
+      Bind-mounted in the container, so announcements and the Payfast host change without a build.
+    -->
+    <script src="%sveltekit.assets%/runtime-config.js"></script>
     %sveltekit.head%
   </head>
 
@@ -41,6 +50,11 @@
 
     <script src="%sveltekit.assets%/lib/jquery/dist/jquery.slim.min.js"></script>
     <script src="%sveltekit.assets%/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://www.payfast.co.za/onsite/engine.js"></script>
+    <!--
+      Payfast's onsite engine used to be loaded here, on every page, for every visitor — including
+      the ones who never reach checkout. It is now injected on demand by
+      src/components/Checkout/checkout.js from config.payfast.engineUrl, which is what makes the
+      sandbox/live host a configuration value instead of a manual edit after each build.
+    -->
   </body>
 </html>

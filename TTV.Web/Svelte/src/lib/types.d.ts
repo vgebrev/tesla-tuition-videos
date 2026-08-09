@@ -284,5 +284,12 @@ export type ShoppingCartStoreState = {
 declare global {
   interface Window {
     payfast_do_onsite_payment: (options: { uuid: string; return_url: string; cancel_url: string }) => void;
+
+    /**
+     * Runtime configuration, set by the classic <script> tag in app.html that loads
+     * /runtime-config.js. Optional because a stale or missing file must not take the site down —
+     * src/lib/config.js falls back to the build-time PUBLIC_* values.
+     */
+    __TTV_CONFIG__?: Record<string, string>;
   }
 }

@@ -86,9 +86,47 @@ The app uses public environment variables prefixed with `PUBLIC_`:
 
 - `PUBLIC_API_BASEURL` - Backend API base URL
 - `PUBLIC_OIDC_AUTHORITY` - Identity provider authority
+- `PUBLIC_PAYFAST_ENGINE_URL` - Payfast onsite engine (sandbox vs live)
 - `PUBLIC_BANKACCOUNT_*` - Bank transfer payment details
 - `PUBLIC_ANNOUNCEMENT_*` - Site-wide announcements
 - `PUBLIC_ISTESTENVIRONMENT` - Test environment flag
+
+These are **build-time defaults**, not the final word. Every one of them can be overridden at run
+time — see below.
+
+### Runtime configuration (`static/runtime-config.js`)
+
+`src/app.html` loads `/runtime-config.js` as a **classic** `<script>`, which sets
+`window.__TTV_CONFIG__`. `src/lib/config.js` prefers those values over the build-time `PUBLIC_*`
+ones, treating an empty string as "not set".
+
+The ordering is the mechanism, and it is not incidental: classic scripts execute during parsing
+while module scripts are deferred, so `window.__TTV_CONFIG__` is guaranteed to exist before any
+module evaluates. That is what keeps `config` a **synchronous** import — `auth.js` builds its
+`UserManager` from `config.oidc` at module scope, and roughly thirty modules import it, so a
+`fetch()`-based config would have forced all of them async.
+
+In production the _directory_ holding this file is bind-mounted into the www container and nginx
+serves it `no-cache`, so changing a site announcement is: edit the file on the host, refresh the
+browser. No rebuild, no redeploy, no restart. It replaces the old practice of hand-editing
+`_app/env.js` in the deployed output, which a `read_only` container makes impossible.
+
+Two things that bite:
+
+- **Mount the directory, never the file.** A single-file bind mount binds an inode, and vim,
+  VS Code and `sed -i` all save by writing a new file and renaming over the old one — the container
+  then serves the pre-edit content forever.
+- **`PUBLIC_ANNOUNCEMENT_ENDDATE` must be a real date even when the banner is off.**
+  `Announcement.svelte` evaluates `new Date(endDate) >= new Date()`; a blank string is an Invalid
+  Date, which compares false, so the banner never appears however `ACTIVE` is set.
+
+### Payfast onsite engine
+
+Loaded **on demand** by `src/components/Checkout/checkout.js`, not from a `<script>` tag in
+`app.html`. `loadPayfastEngine()` injects it from `config.payfast.engineUrl` and caches the
+promise, so the sandbox/live host is configuration rather than a manual edit of built output, and
+visitors who never reach checkout never load a third-party script. A future CSP must allow both
+`www.payfast.co.za` and `sandbox.payfast.co.za`.
 
 ### Key Configuration Files
 

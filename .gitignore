@@ -283,8 +283,11 @@ Workspace/**
 /TTV.Web/Api/Videos/LimitedAccess/**
 /TTV.Web/Api/Documents
 
-# Local docker-compose environment (holds MSSQL_SA_PASSWORD)
+# Local docker-compose environment (holds MSSQL_SA_PASSWORD and, for the production stack,
+# host paths and ports). The .example files beside them are tracked and hold placeholders only.
 /.env
+/deploy/*.env
+/deploy/www-config/runtime-config.js
 
 # Documentation
 #

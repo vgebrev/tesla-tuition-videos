@@ -52,7 +52,10 @@ TTV.Tests/
 # Private by default — see Documentation/Public/README.md
 Documentation/
 
-# Host-side deployment tooling, irrelevant inside a build
+# Host-side deployment tooling, irrelevant inside a build. `deploy/` holds the per-service
+# env files the compose stack feeds in at run time — note the patterns above do not catch
+# them, because `api.env` is not `.env`.
 docker-compose*.yml
+deploy/
 publish.ps1
 *.md

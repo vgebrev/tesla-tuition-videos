@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
+using Serilog.Events;
+using TTV.Infrastructure.DataAccess;
 using TTV.Web.Api;
 using TTV.Web.Hosting;
 
@@ -54,6 +56,12 @@ try
             };
         });
     builder.Services.AddHttpContextAccessor();
+    builder.Services.AddTtvRateLimiter();
+
+    // Reports the database, not just the process. The host's monitoring probes this in place of a
+    // Docker healthcheck — the chiseled runtime image has no shell and no curl, so there is nothing
+    // inside the container that could run one.
+    builder.Services.AddHealthChecks().AddCheck<DataContextHealthCheck>("database");
 
     builder.Services.AddTtvServices(builder.Configuration);
 
@@ -70,6 +78,17 @@ try
         // every log file and every retained archive. It is the default — pinned here so that
         // enabling it for troubleshooting is a deliberate act rather than an easy one.
         options.IncludeQueryInRequestPath = false;
+
+        // Serilog's default, plus one exception: the health probe. At one call every thirty seconds
+        // it is thousands of identical lines a day, which is enough to push genuine history out of
+        // the retained files. Verbose is below the configured minimum, so those lines are dropped —
+        // but a probe that fails still logs, because the status check comes first.
+        options.GetLevel = (httpContext, _, exception) =>
+            exception is not null || httpContext.Response.StatusCode > 499
+                ? LogEventLevel.Error
+                : httpContext.Request.Path.StartsWithSegments(HealthEndpoints.Path, StringComparison.OrdinalIgnoreCase)
+                    ? LogEventLevel.Verbose
+                    : LogEventLevel.Information;
     });
 
     app.UseTtvSecurityHeaders();
@@ -86,12 +105,27 @@ try
 
     app.UseHttpsRedirection();
 
+    // Explicit rather than left to WebApplication's implicit insertion, because UseRateLimiter below
+    // has to sit after it and the ordering only reads as deliberate if both are visible.
+    app.UseRouting();
+
     app.UseCors();
     app.UseQueryStringAuthentication();
     app.UseAuthentication();
+
+    // After UseAuthentication, so the limiter can partition on the authenticated subject and fall
+    // back to the client address only for anonymous traffic. The cost is that an anonymous flood
+    // still pays for JWT validation before being rejected; that is cheap and cached, and the
+    // alternative — one shared bucket per NAT address — would penalise a whole school for one pupil.
+    app.UseRateLimiter();
+
     app.UseAuthorization();
 
     app.MapControllers();
+
+    // Anonymous by design: it is reachable only on the loopback-published container port, and the
+    // response is the health status and nothing else.
+    app.MapHealthChecks(HealthEndpoints.Path);
 
     app.Run();
 }

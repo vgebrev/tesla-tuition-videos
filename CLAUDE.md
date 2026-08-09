@@ -217,9 +217,10 @@ Both frontend and backend run with HTTPS certificates — required for OIDC flow
   `ERR_CERT_INVALID` in Chrome. Expect to redo this when the certificate expires (currently
   2027-08-02); see README.md for the commands and a lower-maintenance alternative
 - **Frontend**: `TTV.Web/Svelte/cert/{cert,key}.pem`, read literally by `vite.config.js`. These are
-  gitignored and generated per machine with mkcert. Note the `readFileSync` calls sit in the
-  top-level exported config, so **missing certs break `npm run build` and `vitest`, not just
-  `npm run dev`**
+  gitignored and generated per machine with mkcert. The read is **conditional** — without the pair
+  `vite build` and `vitest` work normally and `vite dev` falls back to HTTP with a warning (OIDC
+  sign-in will not work over HTTP). It used to be an unconditional `readFileSync` in the exported
+  config, which failed every Vite invocation and made the container build of the SPA impossible
 
 ### Local infrastructure
 `docker-compose.yml` at the repo root provides SQL Server (`:1433`) and Mailpit

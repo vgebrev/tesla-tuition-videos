@@ -1,0 +1,58 @@
+# Build context exclusions, shared by every Dockerfile in the repo — all four build
+# from the repository root, because the web projects reference sibling projects and
+# AssemblyVersionInfo.cs at the root. Docker only reads a .dockerignore from the
+# context root, so one file covers them all.
+#
+# This does two jobs, and the second is the important one: it keeps the context small,
+# and it keeps files out of the image that `dotnet publish` would otherwise copy for
+# you. appsettings.Development.json is the example that matters — the SDK treats it as
+# content and publishes it by default, and it carries the seed users and their
+# password. Excluding it here means the build cannot include what it never received.
+
+# Build output
+**/bin/
+**/obj/
+**/build/
+**/.svelte-kit/
+**/node_modules/
+**/Logs/
+publish/
+
+# Version control and tooling
+.git/
+.gitignore
+.gitattributes
+.github/
+.idea/
+.vs/
+.vscode/
+*.user
+*.suo
+TTV.sln.DotSettings.user
+
+# Secrets and per-machine state. `cert/` holds the mkcert development key pair; the
+# .env files hold the SA password (root) and the SPA's build-time values (Svelte).
+**/cert/
+**/.env
+**/.env.*
+!**/.env.example
+
+# Environment-specific configuration. Production values arrive as environment
+# variables at run time (plan §4.4), never baked into a layer.
+**/appsettings.Development.json
+**/appsettings.Production.json
+**/appsettings.Uat.json
+**/secrets.json
+
+# Not built here. Blazor.Deprecated still targets net8.0 and is not in TTV.sln;
+# the test project is not part of any runtime image.
+TTV.Web/Blazor.Deprecated/
+TTV.Tests/
+
+# Private by default — see Documentation/Public/README.md
+Documentation/
+
+# Host-side deployment tooling, irrelevant inside a build
+docker-compose*.yml
+publish.ps1
+*.md

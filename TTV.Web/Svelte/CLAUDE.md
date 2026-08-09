@@ -152,8 +152,10 @@ Two consequences worth knowing:
 
 - The paths resolve against the **process CWD**, so npm scripts must be run from
   `TTV.Web/Svelte/`.
-- The `readFileSync` calls live in the top-level exported config, so they run for _every_ Vite
-  invocation. Missing certs break `npm run build` and `vitest` too, not just `npm run dev`.
+- The read is conditional. Without the pair, `npm run build` and `vitest` work normally and
+  `npm run dev` falls back to HTTP with a warning — OIDC sign-in will not work in that state. This
+  used to be an unconditional `readFileSync` in the top-level exported config, which meant a
+  missing dev-only certificate failed _every_ Vite invocation.
 
 ### Component Aliases
 

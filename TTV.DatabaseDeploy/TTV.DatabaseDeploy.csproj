@@ -48,6 +48,17 @@
     <None Update="Scripts\PostDeployment.Uat.sql">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <!--
+      Microsoft.NET.Sdk does not publish appsettings.json the way Microsoft.NET.Sdk.Web does, so
+      this file was only ever found because `dotnet run` happens to set the working directory to
+      the project folder. Published anywhere else — a container in particular — the settings are
+      simply absent, and the loss is silent: the "Microsoft.EntityFrameworkCore": "Error" filter
+      goes with them, EF Core falls back to Information, and because Program.cs turns on
+      EnableSensitiveDataLogging that means every statement and its parameter values on stdout.
+    -->
+    <None Update="appsettings.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
 </Project>

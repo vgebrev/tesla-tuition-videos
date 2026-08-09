@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
+using Serilog.Events;
 using System.Globalization;
 using System.Threading.RateLimiting;
 using TTV.Application;
@@ -122,6 +123,11 @@ internal static class HostingExtensions
         builder.Services.AddDbContext<ApplicationDbContext>(options =>
             options.UseSqlServer(connectionString));
 
+        // Reports the identity database, not just the process. The host's monitoring probes this in
+        // place of a Docker healthcheck — the chiseled runtime image has no shell and no curl, so
+        // there is nothing inside the container that could run one.
+        builder.Services.AddHealthChecks().AddCheck<IdentityDatabaseHealthCheck>("identity-database");
+
         builder.Services.AddIdentity<ApplicationUser, ApplicationRole>()
             .AddEntityFrameworkStores<ApplicationDbContext>()
             .AddDefaultTokenProviders();
@@ -217,6 +223,17 @@ internal static class HostingExtensions
             // request, and on the API's media endpoints it carries a bearer token. It is the
             // default; pinned so that enabling it is a deliberate act rather than an easy one.
             options.IncludeQueryInRequestPath = false;
+
+            // Serilog's default, plus one exception: the health probe. At one call every thirty
+            // seconds it is thousands of identical lines a day, enough to push genuine history out
+            // of the retained files. Verbose is below the configured minimum, so those lines are
+            // dropped — but a probe that fails still logs, because the status check comes first.
+            options.GetLevel = (httpContext, _, exception) =>
+                exception is not null || httpContext.Response.StatusCode > 499
+                    ? LogEventLevel.Error
+                    : httpContext.Request.Path.StartsWithSegments(HealthEndpoints.Path, StringComparison.OrdinalIgnoreCase)
+                        ? LogEventLevel.Verbose
+                        : LogEventLevel.Information;
         });
 
         if (!app.Environment.IsDevelopment())
@@ -278,6 +295,11 @@ internal static class HostingExtensions
 
         app.MapRazorPages()
             .RequireAuthorization();
+
+        // Mapped separately, so RequireAuthorization above does not reach it — the host's monitoring
+        // has no credentials and should not need any. Reachable only on the loopback-published
+        // container port, and the response is the health status and nothing else.
+        app.MapHealthChecks(HealthEndpoints.Path);
 
         return app;
     }

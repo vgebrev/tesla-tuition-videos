@@ -45,6 +45,12 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.10" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.10" />
+    <!--
+      IHealthCheck only. The web projects get this type from the ASP.NET Core shared framework, but
+      this is a plain class library and the health check that knows how to reach DataContext belongs
+      next to DataContext rather than duplicated in each host.
+    -->
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions" Version="10.0.10" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.10" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.10" />
     <PackageReference Include="Stubble.Core" Version="1.10.8" />

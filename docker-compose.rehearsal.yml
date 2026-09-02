@@ -1,0 +1,118 @@
+# Phase 6.1 dress rehearsal — the production stack, on the Ubuntu dev box, behind real TLS on
+# hostnames that look like production.
+#
+#   ./deploy/rehearsal/setup.sh                        # once: certificates, env files, directories
+#   docker compose --env-file .env.rehearsal \
+#     -f docker-compose.prod.yml -f docker-compose.rehearsal.yml up -d
+#
+# This is an OVERLAY on docker-compose.prod.yml, never a replacement, and that is the whole point:
+# the file under test is the one that ships. Everything here is additive — an edge proxy standing
+# in for IIS, a mail sink standing in for the SMTP relay, and a CA bundle so the containers trust
+# the rehearsal's certificates. No hardening, no network, no mount that production relies on is
+# altered, so a rehearsal pass says something about the real file.
+#
+# Safe to commit: `.test` is RFC 6761's reserved testing TLD, so there are no real hostnames here,
+# and no paths or credentials either — those live in the gitignored files setup.sh writes.
+
+services:
+
+  # -------------------------------------------------------------------------------------------
+  # edge-proxy — what IIS + ARR do in production
+  # -------------------------------------------------------------------------------------------
+  edge-proxy:
+    image: caddy:2-alpine
+    container_name: ttv-rehearsal-proxy
+    restart: unless-stopped
+    ports:
+      # 443 on all interfaces, unlike the containers' loopback-only publishing. It has to be 443
+      # for the URLs to match production's shape without a port suffix leaking into redirect URIs,
+      # the OIDC issuer, and the Payfast return URLs.
+      - "443:443"
+    volumes:
+      - ./deploy/rehearsal/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/rehearsal/certs:/etc/caddy/certs:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      edge:
+        # The mechanism the whole rehearsal rests on. Docker runs an embedded DNS server on
+        # 127.0.0.11 in every user-defined network; these aliases register the three public
+        # hostnames against this container inside `edge`.
+        #
+        # So when the API container fetches the OIDC discovery document from
+        # https://auth.teslatuitionvideos.test it resolves to this proxy, negotiates the same
+        # certificate the browser gets, and is forwarded to auth:8080 — the same name, the same
+        # scheme and the same path the browser takes.
+        #
+        # Without this the API would need a separate internal authority, and the `iss` claim would
+        # not match what the browser was issued. That divergence is precisely the class of bug a
+        # rehearsal exists to catch, so introducing one to make the rehearsal work would defeat it.
+        aliases:
+          - www.teslatuitionvideos.test
+          - auth.teslatuitionvideos.test
+          - api.teslatuitionvideos.test
+          - teslatuitionvideos.test
+    depends_on: [www, api, auth]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  # -------------------------------------------------------------------------------------------
+  # mailpit — catches every outgoing message instead of relaying it
+  # -------------------------------------------------------------------------------------------
+  # On `edge` because that is where api and auth have their default route. Deliberately absent
+  # from docker-compose.prod.yml: production relays through a real SMTP host.
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: ttv-rehearsal-mailpit
+    restart: unless-stopped
+    environment:
+      TZ: Africa/Johannesburg
+      MP_MAX_MESSAGES: 500
+    ports:
+      # 8026, not 8025: the development stack's Mailpit already holds 8025 on this box.
+      - "127.0.0.1:8026:8025"
+    networks: [edge]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  # -------------------------------------------------------------------------------------------
+  # Trust for the rehearsal's certificates
+  # -------------------------------------------------------------------------------------------
+  # Both services make server-to-server HTTPS calls to a mkcert-signed hostname — the API fetches
+  # the discovery document, and Auth is reached over the same name. The chiseled images ship a
+  # stock CA bundle that does not include the local mkcert root, and with no shell in the image
+  # there is no `update-ca-certificates` to run, so the bundle is replaced by a mount.
+  #
+  # SSL_CERT_FILE is set as well as mounting the file: .NET validates through OpenSSL on Linux,
+  # which consults both a bundle file and a hashed directory, and naming the file explicitly means
+  # this does not depend on which one the base image happens to be configured for.
+  #
+  # This is rehearsal-only. In production both hostnames carry certificates from a public CA that
+  # the stock bundle already trusts, which is why docker-compose.prod.yml has nothing like it.
+  api:
+    environment:
+      SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
+    volumes:
+      - ./deploy/rehearsal/ca-bundle.crt:/etc/ssl/certs/ca-certificates.crt:ro
+
+  auth:
+    environment:
+      SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
+    volumes:
+      - ./deploy/rehearsal/ca-bundle.crt:/etc/ssl/certs/ca-certificates.crt:ro
+      # Rehearsal-only, and only because this stack seeds a database from nothing. .dockerignore
+      # keeps appsettings.{Development,Production,Uat}.json out of the image, so a container has
+      # no IdentityServerSettings — and every seeding loop in SeedData.cs then iterates an empty
+      # array and reports success. Production restores a backup whose clients, scopes and roles
+      # already exist, so it never needs this file.
+      #
+      # It is NOT inert at run time: Pages/Index.cshtml.cs and Pages/Account/PasswordReset/New
+      # both call config.GetClients().First(), which throws on an empty array. Production must
+      # therefore supply at least the one client id — see deploy/auth.env.example.
+      - ./deploy/rehearsal/appsettings.Production.json:/app/appsettings.Production.json:ro
+
+volumes:
+  caddy-data:
+  caddy-config:

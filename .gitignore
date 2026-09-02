@@ -286,8 +286,21 @@ Workspace/**
 # Local docker-compose environment (holds MSSQL_SA_PASSWORD and, for the production stack,
 # host paths and ports). The .example files beside them are tracked and hold placeholders only.
 /.env
+/.env.rehearsal
+/.env.uat
 /deploy/*.env
+/deploy/uat/*.env
+/deploy/uat/scratch/
 /deploy/www-config/runtime-config.js
+
+# Phase 6.1 dress rehearsal — everything deploy/rehearsal/setup.sh generates. The Caddyfile,
+# setup.sh and README.md beside them are tracked; these are keys, generated credentials and a
+# scratch data root, so none of them may be.
+/deploy/rehearsal/certs/
+/deploy/rehearsal/ca-bundle.crt
+/deploy/rehearsal/redirect-uris.sql
+/deploy/rehearsal/appsettings.Production.json
+/deploy/rehearsal/data/
 
 # Documentation
 #

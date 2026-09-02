@@ -1,0 +1,97 @@
+# TTV UAT stack — a second, isolated instance alongside production on the same Windows host.
+#
+#   docker compose --env-file .env.uat \
+#     -f docker-compose.prod.yml -f docker-compose.uat.yml up -d
+#
+# An overlay on docker-compose.prod.yml, never a replacement, so UAT exercises the same file that
+# ships. Its entire job is to rename or re-address every resource the two stacks would otherwise
+# fight over, and to point the containers at a separate set of env files.
+#
+# Safe to commit: no hostnames, no host paths, no credentials. Everything site-specific arrives by
+# interpolation from a gitignored `.env.uat` (see `.env.uat.example`) or by `env_file` from
+# `deploy/uat/*.env`.
+#
+# Ports and host paths need no override here — the production file already reads them from
+# ${TTV_*}, so `.env.uat` simply supplies different values.
+
+# `env_file: !override` is load-bearing and not decoration. Compose MERGES env_file lists across
+# files rather than replacing them, so a plain `env_file:` here would leave the UAT containers
+# reading production's deploy/*.env as well — inheriting every key UAT did not happen to restate,
+# live Payfast credentials and the production connection string among them. Measured, not assumed:
+# without the tag, `config` showed SystemSettings__PayfastSettings__* and IdentityServer__Authority
+# arriving from production's file. `!override` replaces the list outright. Requires Compose v2.24+.
+#
+# Front it with a `uat.*` site in IIS/ARR, proxying to the loopback ports in `.env.uat`. See
+# deploy/uat/README.md for the ARR rules, and note the Referer requirement in it: Payfast's ITN
+# handler derives `pf_host` from that header, and a rule that drops it silently fails every
+# payment confirmation while still returning 200.
+
+# Last `name` wins in a merge, so this is what makes it a separate Compose project. Without it
+# both stacks are project `ttv` and `up` on one adopts the other's containers.
+name: ttv-uat
+
+services:
+
+  sqlserver:
+    container_name: ttv-uat-sqlserver
+    env_file: !override [./deploy/uat/sql.env]
+    volumes:
+      # Distinct data volume. Sharing production's would be a second SQL Server process opening
+      # the same files — the second one simply fails to start, which is the good outcome. This is
+      # the bad-outcome-prevention line.
+      - ttv-uat-mssql-data:/var/opt/mssql
+      - ${TTV_BACKUPS_PATH:?set TTV_BACKUPS_PATH in .env.uat}:/var/opt/mssql/backups
+
+  auth:
+    container_name: ttv-uat-auth
+    env_file: !override [./deploy/uat/auth.env]
+    volumes:
+      # The single most important override in this file. Both stacks call
+      # SetApplicationName("TTV"), which is what makes a key ring interoperable — so a shared
+      # `ttv-dataprotection` would let the UAT containers unprotect production's persisted grants
+      # and Duende's RS256 signing key. Separate ring, always.
+      - ttv-uat-dataprotection:/keys
+      - ${TTV_LOGS_PATH:?set TTV_LOGS_PATH in .env.uat}/auth:/logs/auth
+      - ${TTV_DP_CERT_PATH:?set TTV_DP_CERT_PATH in .env.uat}:/run/secrets/dataprotection.pfx:ro
+
+  api:
+    container_name: ttv-uat-api
+    env_file: !override [./deploy/uat/api.env]
+    volumes:
+      - ttv-uat-dataprotection:/keys
+      - ${TTV_LOGS_PATH:?set TTV_LOGS_PATH in .env.uat}/api:/logs/api
+      - ${TTV_DP_CERT_PATH:?set TTV_DP_CERT_PATH in .env.uat}:/run/secrets/dataprotection.pfx:ro
+      # The media library is mounted :ro by both stacks, which is why sharing one copy is safe and
+      # why UAT costs no extra disk. Point TTV_MEDIA_PATH at the same directory as production.
+      - ${TTV_MEDIA_PATH:?set TTV_MEDIA_PATH in .env.uat}:/srv/videos:ro
+      - ${TTV_DOCUMENTS_PATH:?set TTV_DOCUMENTS_PATH in .env.uat}:/srv/documents:ro
+
+  www:
+    container_name: ttv-uat-www
+
+  dbdeploy:
+    container_name: ttv-uat-dbdeploy
+    env_file: !override [./deploy/uat/dbdeploy.env]
+
+volumes:
+  ttv-uat-mssql-data:
+    name: ttv-uat-mssql-data
+  ttv-uat-dataprotection:
+    name: ttv-uat-dataprotection
+
+networks:
+  # A different /24 from production's 172.28, for the same reason production pins its own: the
+  # value has to be nameable in ForwardedHeaders__KnownNetworks. Set that to 172.29.0.0/24 in
+  # deploy/uat/{api,auth}.env — copying production's 172.28.0.0/24 across leaves the X-Forwarded-*
+  # headers ignored, and the only symptom is IdentityServer advertising http:// URLs.
+  edge:
+    name: ttv-uat-edge
+    ipam:
+      config:
+        - subnet: 172.29.0.0/24
+  data:
+    name: ttv-uat-data
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.29.1.0/24

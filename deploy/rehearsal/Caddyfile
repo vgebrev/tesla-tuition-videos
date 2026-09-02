@@ -1,0 +1,53 @@
+# Stand-in for IIS + ARR, for the Phase 6.1 dress rehearsal only. This never goes near the Windows
+# host: IIS keeps the edge job there, with the TLS certificates and bindings it already has.
+#
+# Only three behaviours have to be faithful, and they are the three the application depends on:
+#
+#   1. TLS terminated on the public hostname, so the browser is in a secure context and
+#      crypto.subtle exists for oidc-client's PKCE.
+#   2. Plain HTTP to the container on the edge network, so the X-Forwarded-* path is exercised
+#      rather than bypassed. This is what §2.4's ForwardedHeaders configuration exists to handle
+#      and the thing most likely to be silently wrong.
+#   3. The same hostname resolving to the same certificate from inside the network as from the
+#      host, so the API's discovery-document fetch is not a special case.
+#
+# Caddy sets X-Forwarded-For, X-Forwarded-Proto and X-Forwarded-Host on every reverse_proxy hop by
+# default, which is what ARR has to be configured by hand to do.
+
+{
+	# Unauthenticated on :2019 by default, and nothing here needs it.
+	admin off
+
+	# Certificates come from mkcert (deploy/rehearsal/setup.sh). Without this, Caddy would try to
+	# get its own from Let's Encrypt for a .test domain, fail, and retry in a loop.
+	auto_https disable_redirects
+}
+
+(edge) {
+	tls /etc/caddy/certs/cert.pem /etc/caddy/certs/key.pem
+}
+
+# Note what is NOT here: `encode`. The §6.1 streaming test depends on range requests behaving
+# exactly as they will in production, and compressing video would change that. IIS does not
+# compress it either.
+
+www.teslatuitionvideos.test {
+	import edge
+	reverse_proxy www:8080
+}
+
+auth.teslatuitionvideos.test {
+	import edge
+	reverse_proxy auth:8080
+}
+
+api.teslatuitionvideos.test {
+	import edge
+	reverse_proxy api:8080
+}
+
+# Mirrors what the production edge does with the apex name.
+teslatuitionvideos.test {
+	import edge
+	redir https://www.teslatuitionvideos.test{uri} permanent
+}

@@ -315,6 +315,9 @@ SYNC_FILES=(
     deploy/cutover/migrate.sql
     deploy/cutover/reset-keys.sql
     deploy/cutover/row-counts.sql
+    deploy/iis/www/web.config
+    deploy/iis/api/web.config
+    deploy/iis/auth/web.config
 )
 for f in "${SYNC_FILES[@]}"; do
     git -C "$REPO" ls-files --error-unmatch "$f" >/dev/null 2>&1 \
@@ -322,7 +325,7 @@ for f in "${SYNC_FILES[@]}"; do
 done
 
 # Group by destination directory so each scp is one connection rather than one per file.
-for dir in . deploy deploy/www-config deploy/cutover; do
+for dir in . deploy deploy/www-config deploy/cutover deploy/iis/www deploy/iis/api deploy/iis/auth; do
     files=()
     for f in "${SYNC_FILES[@]}"; do [[ "$(dirname "$f")" == "$dir" ]] && files+=("${REPO}/${f}"); done
     [[ ${#files[@]} -eq 0 ]] && continue

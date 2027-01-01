@@ -14,15 +14,77 @@ domain. **The site's origin is `https://<domain>`, without `www`**; `www` only r
       File-based (HTTP) validation stops working once IIS only proxies. A forced renewal succeeds.
 - [ ] Defender exclusions for the media directory and Docker's WSL disk image.
 - [ ] `deploy/deploy.sh` has run from a clean, committed tree. It loads images and syncs these files.
-- [ ] `.env`, `deploy/{sql,api,auth}.env` and `deploy/www-config/runtime-config.js` are filled in
-      from their `.example` files, `TTV_VERSION` matching the tag `deploy.sh` printed.
-      `Convert-AppSettingsToEnv.ps1` converts the existing `appsettings.Production.json`.
-- [ ] The Data Protection certificate at `TTV_DP_CERT_PATH` is a **long-lived self-signed** `.pfx`,
-      never a win-acme one: replacing it makes the key ring unreadable and signs everyone out.
-- [ ] The database steps and media check below have been practised once with a recent backup.
+- [ ] Host setup, below, is complete.
+- [ ] The practice run, below, has passed with a recent backup.
 
 If `ConnectionStrings__*` uses a login other than `sa`, create it in the container and remap its
 database user after every restore: logins live in `master` and are not part of the backup.
+
+## Host setup
+
+Once, in PowerShell 7 (`winget install Microsoft.PowerShell`) on the host's desktop. The converter
+needs version 7, and `docker pull` fails over SSH because Docker's credential store does.
+
+1. Pull the SQL Server image named in `docker-compose.prod.yml` with `docker pull`.
+2. Create the settings files. `<old site>` holds the folders IIS serves today:
+
+   ```powershell
+   .\deploy\Convert-AppSettingsToEnv.ps1 -Path <old site>\api\appsettings.Production.json  -OutFile .\deploy\api.env
+   .\deploy\Convert-AppSettingsToEnv.ps1 -Path <old site>\auth\appsettings.Production.json -OutFile .\deploy\auth.env
+   Copy-Item .env.example .env
+   Copy-Item deploy\sql.env.example deploy\sql.env
+   Copy-Item deploy\www-config\runtime-config.js.example deploy\www-config\runtime-config.js
+   ```
+
+3. Create the Data Protection certificate. It must be **long-lived and self-signed**, never a
+   win-acme one: replacing it makes the key ring unreadable and signs everyone out. Keep a copy of
+   the file and its password off this host.
+
+   ```powershell
+   $pw = Read-Host -AsSecureString 'Certificate password'
+   $cert = New-SelfSignedCertificate -Subject 'CN=TTV Data Protection' -CertStoreLocation Cert:\CurrentUser\My -KeyAlgorithm RSA -KeyLength 2048 -NotAfter (Get-Date).AddYears(10)
+   Export-PfxCertificate -Cert $cert -FilePath .\dataprotection.pfx -Password $pw
+   ```
+
+4. Edit the files, comparing each with its `.example`:
+   - `deploy\sql.env`: a new, strong password.
+   - `deploy\api.env` and `deploy\auth.env`: every connection string uses `Server=sqlserver,1433`
+     with `sa` and that password; add `ForwardedHeaders__KnownNetworks__0=172.28.0.0/24` and
+     `DataProtection__CertificatePassword`. `auth.env` also needs
+     `Duende__IdentityServer__LicenseKey`.
+   - `.env`: `TTV_VERSION` as `deploy.sh` printed it, and every `TTV_*_PATH`. Create `api` and
+     `auth` folders inside the logs folder.
+5. `docker compose -f docker-compose.prod.yml config -q` prints nothing when `.env` is complete.
+
+## Practice run
+
+Do this with the old site still live. The containers listen only on loopback, and use their own
+database.
+
+1. Take a full backup of the live database (`WITH COPY_ONLY, CHECKSUM`) and follow **Database**,
+   including the media check.
+2. `docker compose -f docker-compose.prod.yml up -d`. `http://127.0.0.1:<port>/health` must return
+   200 for the API and Auth ports, and the www port must serve the site.
+3. Measure media speed through the mount. It prints a rate; tens of MB/s is ample for video:
+
+   ```powershell
+   docker run --rm --network none --user 1654 --entrypoint dd -v "<TTV_MEDIA_PATH>:/srv/videos:ro" `
+     ttv-www:<TTV_VERSION> if="/srv/videos/<large file>.mp4" of=/dev/null bs=1M
+   ```
+
+4. Apply the server-wide setting under **IIS**, then test the proxy on a temporary loopback site:
+
+   ```powershell
+   & $appcmd add site /name:ttv-proxy-test /bindings:http/127.0.0.1:8085: "/physicalPath:$PWD\deploy\iis\auth"
+   curl.exe -s -H "Host: auth.<domain>" http://127.0.0.1:8085/.well-known/openid-configuration
+   & $appcmd delete site ttv-proxy-test
+   ```
+
+   It uses `DefaultAppPool`, which must be started. Every URL must start with `https://auth.<domain>`. `http://` means the forwarded headers were
+   ignored: set `ForwardedHeaders__KnownNetworks__0` in both env files to match the address
+   requests arrive from (shown in the API log). `127.0.0.1` means the host header was not preserved.
+5. `docker compose -f docker-compose.prod.yml stop`. The cutover restores a newer backup over this
+   database.
 
 ## Database
 
@@ -51,9 +113,8 @@ arrays. After adding an EF migration, regenerate the script with
 
 ### Media check
 
-After a practice restore, confirm the containers can open every file the database refers to. This
-runs as the API's user through the same read-only mounts, so it covers file-name case, missing
-files and folder permissions. Use the paths and version from `.env`:
+Confirm the containers can open every file the database refers to. This runs as the API's user
+through the same read-only mounts, so it covers file-name case, missing files and permissions. Use the paths and version from `.env`:
 
 ```powershell
 docker exec ttv-sqlserver-prod bash $c media-paths
@@ -64,20 +125,49 @@ docker run --rm --network none --user 1654 --entrypoint sh `
 
 It must end with `0 with problems`.
 
+## IIS
+
+`deploy/iis/{www,api,auth}/web.config` proxy a site to its container. They assume the default ports
+in `.env.example`; change both together. At cutover each existing site keeps its bindings and
+certificate, and only its physical path changes, which also makes rollback one step per site.
+Record the current paths first. These commands need an elevated PowerShell:
+
+```powershell
+$appcmd = "$env:windir\system32\inetsrv\appcmd.exe"
+& $appcmd list vdir
+& $appcmd list app        # which pool each site uses
+```
+
+One setting is **server-wide** and affects every proxied site on the host. Apply it ahead of the
+window, then check that the other sites still work, sign-in included:
+
+```powershell
+& $appcmd set config -section:system.webServer/proxy /preserveHostHeader:true /reverseRewriteHostInResponseHeaders:false /commit:apphost
+```
+
+`HTTP_X_FORWARDED_PROTO` must be listed in the server's `rewrite/allowedServerVariables`. ARR adds
+`X-Forwarded-For` itself. Leave the `www` site alone: it only redirects.
+
 ## Cutover
 
-1. Stop the old IIS application pools, so nothing writes after the backup. Take the final backup.
+1. Stop the **api** and **auth** application pools, so nothing writes after the backup. Leave the
+   bare domain's pool running: it may be shared with the `www` redirect. Take the final backup.
 2. Restore, compare counts, migrate and reset keys, as above.
 3. `docker compose -f docker-compose.prod.yml up -d`, then check `/health` on the API and Auth
    loopback ports.
-4. Point IIS at the containers: `<domain>` → www, `api.` → api, `auth.` → auth, `www.` → 301 to
-   `https://<domain>`. Send `X-Forwarded-For` and `X-Forwarded-Proto`, preserve the original
-   `Host`, and pass `Referer` through untouched (see below).
+4. Change each site's physical path to its proxy folder, then start the two stopped pools, because a
+   proxied site still needs its pool running:
+
+   ```powershell
+   & $appcmd set vdir "<domain>/" "/physicalPath:$PWD\deploy\iis\www"
+   & $appcmd set vdir "api.<domain>/" "/physicalPath:$PWD\deploy\iis\api"
+   & $appcmd set vdir "auth.<domain>/" "/physicalPath:$PWD\deploy\iis\auth"
+   ```
 5. **Payfast sandbox check.** In `api.env` set the sandbox merchant id, key, passphrase,
    `PayfastUrl` and `PayfastValidationUrl`; in `runtime-config.js` set the sandbox engine URL and
    `PUBLIC_ISTESTENVIRONMENT: 'true'`. Run `up -d`, buy a lesson, and confirm the order completes.
-   Then restore the live values, `up -d` again, and **repeat step 2 from the same backup** to
-   discard the test order. Do not open the site until both files are confirmed live.
+   Then restore the live values, `docker compose -f docker-compose.prod.yml stop api auth`, **repeat
+   step 2 from the same backup** to discard the test order, and `up -d` again. Do not open the site until both files are confirmed live.
 6. Smoke test, and announce the one-time sign-in.
 
 Smoke test:
@@ -100,6 +190,6 @@ and the order never completes. Treat that log line as an incident.
 
 ## Rollback
 
-Stop the containers, point IIS back at the old site, start its application pools. The old database
-is untouched, but **orders placed since the cutover exist only in the container** and must be
-re-entered by hand. Keep the old site and SQL Server instance until a full billing cycle has passed.
+Stop the containers, set each site's physical path back to the recorded value and recycle its pool. The
+old database is untouched, but **orders placed since the cutover exist only in the container** and
+must be re-entered by hand. Keep the old site and SQL Server instance until a full billing cycle has passed.

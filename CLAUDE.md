@@ -18,7 +18,7 @@ dotnet test                     # Run xUnit tests using FakeItEasy and Shouldly
 dotnet run --project TTV.Web/Auth -- /seed   # Identity/Duende schema, then exits
 dotnet run --project TTV.DatabaseDeploy      # App schema + lesson catalogue, via EF Core 10
 
-# EF tooling — a single root manifest pins dotnet-ef 10.0.10 for the whole repo
+# EF tooling — a single root manifest pins dotnet-ef 10.0.16 for the whole repo
 dotnet tool restore
 dotnet ef migrations add <Name> --project <proj> --startup-project <proj>
 ```

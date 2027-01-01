@@ -67,7 +67,7 @@ RUN npm run build:prod
 # with its pid and temp paths under /tmp, so it works under `read_only: true` and
 # `cap_drop: [ALL]` as shipped. Plain nginx starts as root to bind :80 and drops privileges
 # afterwards, which needs CAP_NET_BIND_SERVICE and a writable /var/run.
-FROM nginxinc/nginx-unprivileged:1.29-alpine AS final
+FROM nginxinc/nginx-unprivileged:1.30-alpine AS final
 
 COPY TTV.Web/Svelte/docker/nginx-site.conf       /etc/nginx/conf.d/default.conf
 COPY TTV.Web/Svelte/docker/security-headers.conf /etc/nginx/ttv-security-headers.conf

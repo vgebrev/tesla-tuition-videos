@@ -174,7 +174,8 @@ Then <https://www.teslatuitionvideos.test>.
   network. Docker Desktop's mirrored networking may not.
 - **The Payfast ITN callback.** `NotifyUrl` is server-to-server from Payfast's network, so it
   cannot reach `.test`. Either expose the API through a Cloudflare tunnel and set `NotifyUrl` to
-  the tunnel, or test the manual bank transfer path here and leave Payfast for UAT (§6.2).
+  the tunnel, or test the manual bank transfer path here and leave Payfast for the
+  sandbox check during the cutover window (deploy/README.md).
 - **Google / Facebook sign-in.** Their redirect URIs are registered against the real hostnames,
   so both are disabled in the generated `auth.env`.
 

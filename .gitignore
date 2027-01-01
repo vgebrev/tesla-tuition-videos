@@ -287,11 +287,12 @@ Workspace/**
 # host paths and ports). The .example files beside them are tracked and hold placeholders only.
 /.env
 /.env.rehearsal
-/.env.uat
 /deploy/*.env
-/deploy/uat/*.env
-/deploy/uat/scratch/
 /deploy/www-config/runtime-config.js
+
+# Image tarballs staged by deploy/deploy.sh. It deletes these on success, so one surviving here is
+# the residue of an interrupted run — hundreds of MB, and never worth committing.
+/ttv-*.tar.gz
 
 # Phase 6.1 dress rehearsal — everything deploy/rehearsal/setup.sh generates. The Caddyfile,
 # setup.sh and README.md beside them are tracked; these are keys, generated credentials and a

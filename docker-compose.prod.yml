@@ -59,9 +59,8 @@ services:
   sqlserver:
     # Pinned to a CU tag rather than 2022-latest: an image that silently moves under a production
     # database is not a base you can reason about, and a restore only works into a build at or
-    # above the source's. Verified 2026-08-09 — this tag is product version 16.0.4265.3, above the
-    # 16.0.1190.2 the source database sits at.
-    image: mcr.microsoft.com/mssql/server:2022-CU26-ubuntu-22.04
+    # above the source's (16.0.1190.2 when last checked).
+    image: mcr.microsoft.com/mssql/server:2022-CU28-GDR1-ubuntu-22.04
     container_name: ttv-sqlserver-prod
     env_file: [./deploy/sql.env]
     environment:
@@ -219,8 +218,7 @@ services:
       dockerfile: TTV.Web/Svelte/Dockerfile
       # Vite inlines PUBLIC_* at build time and adapter-static leaves no server to read them, so
       # these are baked into the bundle. They are the *defaults* — the runtime-config.js mounted
-      # below overrides any of them in the browser, which is what allows one image to be promoted
-      # from UAT to production rather than rebuilt for it.
+      # below overrides any of them in the browser, so changing one does not need a rebuild.
       #
       # Plain ${VAR} rather than ${VAR:?…}: the Dockerfile already fails the build when the two
       # load-bearing ones are empty, and making them required here would break `up -d` on the

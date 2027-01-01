@@ -30,9 +30,7 @@
  */
 window.__TTV_CONFIG__ = {
   // ---- environment ---------------------------------------------------------------------------
-  // Set these and one image can serve both UAT and production — the same bytes you tested get
-  // promoted, rather than a second build you have not exercised. Leave blank to use the values
-  // baked in at build time.
+  // Leave blank to use the values baked in at build time.
   PUBLIC_API_BASEURL: '',
   PUBLIC_OIDC_AUTHORITY: '',
 
@@ -40,7 +38,7 @@ window.__TTV_CONFIG__ = {
   PUBLIC_ISTESTENVIRONMENT: '',
 
   // ---- Payfast -------------------------------------------------------------------------------
-  // https://sandbox.payfast.co.za/onsite/engine.js for UAT,
+  // https://sandbox.payfast.co.za/onsite/engine.js for a sandbox test,
   // https://www.payfast.co.za/onsite/engine.js for production.
   //
   // This only switches which Payfast environment the customer's modal talks to. The merchant

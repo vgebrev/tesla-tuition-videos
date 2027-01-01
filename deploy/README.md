@@ -19,7 +19,7 @@ domain. **The site's origin is `https://<domain>`, without `www`**; `www` only r
       `Convert-AppSettingsToEnv.ps1` converts the existing `appsettings.Production.json`.
 - [ ] The Data Protection certificate at `TTV_DP_CERT_PATH` is a **long-lived self-signed** `.pfx`,
       never a win-acme one: replacing it makes the key ring unreadable and signs everyone out.
-- [ ] The database steps below have been practised once with a recent backup.
+- [ ] The database steps and media check below have been practised once with a recent backup.
 
 If `ConnectionStrings__*` uses a login other than `sa`, create it in the container and remap its
 database user after every restore: logins live in `master` and are not part of the backup.
@@ -49,6 +49,21 @@ Those are for an empty database, and `dbdeploy` deletes catalogue rows missing f
 arrays. After adding an EF migration, regenerate the script with
 `deploy/cutover/generate-migrate.sh`.
 
+### Media check
+
+After a practice restore, confirm the containers can open every file the database refers to. This
+runs as the API's user through the same read-only mounts, so it covers file-name case, missing
+files and folder permissions. Use the paths and version from `.env`:
+
+```powershell
+docker exec ttv-sqlserver-prod bash $c media-paths
+docker run --rm --network none --user 1654 --entrypoint sh `
+  -v "<TTV_MEDIA_PATH>:/srv/videos:ro" -v "<TTV_DOCUMENTS_PATH>:/srv/documents:ro" `
+  -v "<TTV_BACKUPS_PATH>:/backups:ro" ttv-www:<TTV_VERSION> /backups/cutover/check-media.sh
+```
+
+It must end with `0 with problems`.
+
 ## Cutover
 
 1. Stop the old IIS application pools, so nothing writes after the backup. Take the final backup.
@@ -72,7 +87,7 @@ Smoke test:
 - [ ] Sign in, open a protected page, and stay signed in after `docker compose restart auth`.
       This also proves the API can reach the public Auth address from inside its container.
 - [ ] Play a purchased video and seek around in it; open a document; check several thumbnails.
-      Container paths are case-sensitive, so a 404 here usually means a file name's case differs.
+      If one fails, rerun the media check.
 - [ ] Password reset email arrives, without `[Test]` in the subject.
 - [ ] Files are growing in `TTV_LOGS_PATH\api` and `\auth`. An unwritable directory is silent.
 - [ ] Reboot the host once; the site returns unattended.

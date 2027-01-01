@@ -25,6 +25,7 @@ cutover.sh restore <file.bak>   restore a backup from the backups directory over
 cutover.sh migrate              bring the schema up to date (idempotent, no seeding)
 cutover.sh reset-keys           delete Duende signing keys and persisted grants; signs everyone out
 cutover.sh counts               row count per table, to compare against the source database
+cutover.sh media-paths          list the media files the database refers to, for check-media.sh
 EOF
 }
 
@@ -58,6 +59,12 @@ case "${1:-}" in
         ;;
     counts)
         sql -d "$DB" -W -s '|' -i "$HERE/row-counts.sql"
+        ;;
+    media-paths)
+        # Written here rather than redirected on the host: PowerShell 5.1 would save it as UTF-16.
+        out=/var/opt/mssql/backups/media-paths.txt
+        sql -d "$DB" -h -1 -W -w 4000 -f o:65001 -i "$HERE/media-paths.sql" -o "$out"
+        echo "wrote $out ($(wc -l < "$out") files)"
         ;;
     *) usage; exit 1 ;;
 esac

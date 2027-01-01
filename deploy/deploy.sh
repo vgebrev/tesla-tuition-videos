@@ -309,7 +309,9 @@ SYNC_FILES=(
     deploy/Convert-AppSettingsToEnv.ps1
     deploy/www-config/runtime-config.js.example
     deploy/README.md
+    deploy/cutover/check-media.sh
     deploy/cutover/cutover.sh
+    deploy/cutover/media-paths.sql
     deploy/cutover/migrate.sql
     deploy/cutover/reset-keys.sql
     deploy/cutover/row-counts.sql
